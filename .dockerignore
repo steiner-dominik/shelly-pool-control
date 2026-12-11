@@ -16,3 +16,7 @@ deploy
 !README.md
 .env
 *.env
+
+.env.*
+secrets
+.claude

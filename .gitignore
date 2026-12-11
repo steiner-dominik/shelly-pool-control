@@ -34,3 +34,8 @@ backups/
 Thumbs.db
 .idea/
 .vscode/
+
+.env.*
+!.env.example
+secrets/
+.claude/

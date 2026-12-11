@@ -1,23 +1,23 @@
-# Automated dependency updates. Every merge to main publishes a release, so
-# updates are grouped (one PR per ecosystem, i.e. one release instead of one
-# per package) and fresh versions wait a few days (cooldown) before being
-# proposed. Security updates bypass both and arrive immediately.
+# Dependabot: weekly, minor/patch grouped, majors separate, cooldown so brand-new
+# releases wait a few days. Security updates bypass schedule and cooldown.
+# Patch/minor updates merge automatically once CI is green (PR workflow);
+# majors and language runtime images (python/node/golang) wait for review.
 version: 2
 updates:
-  # server/requirements*.txt use ">=" floors, so every build already gets the
-  # newest compatible release; only propose a change when a new version falls
-  # OUTSIDE the range (no more "raise the floor" PRs that change nothing).
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /server
     schedule:
       interval: weekly
       day: monday
-    versioning-strategy: increase-if-necessary
     cooldown:
       default-days: 5
+      semver-major-days: 14
     groups:
-      python:
-        patterns: ["*"]
+      python-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -27,8 +27,22 @@ updates:
       default-days: 5
       semver-major-days: 14
     groups:
-      frontend:
-        patterns: ["*"]
+      frontend-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 5
+    # Not grouped: a runtime image bump must stay its own PR (no auto-merge).
+    commit-message:
+      prefix: docker
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -39,14 +53,5 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-  # Base images (node:*-alpine build stage, python:*-slim runtime)
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 5
-    groups:
-      docker:
-        patterns: ["*"]
+    commit-message:
+      prefix: ci

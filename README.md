@@ -5,8 +5,9 @@
   <img src="docs/icon-light.png" alt="App icon: sun over water waves" width="96" align="right">
 </picture>
 
-[![Build, publish and release](https://github.com/steiner-dominik/shelly-pool-control/actions/workflows/build.yml/badge.svg)](https://github.com/steiner-dominik/shelly-pool-control/actions/workflows/build.yml)
+[![CI](https://github.com/steiner-dominik/shelly-pool-control/actions/workflows/ci.yml/badge.svg)](https://github.com/steiner-dominik/shelly-pool-control/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/steiner-dominik/shelly-pool-control)](https://github.com/steiner-dominik/shelly-pool-control/releases)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/steiner-dominik/shelly-pool-control/badge)](https://scorecard.dev/viewer/?uri=github.com/steiner-dominik/shelly-pool-control)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Container](https://img.shields.io/badge/ghcr.io-container-blue)](https://github.com/steiner-dominik/shelly-pool-control/pkgs/container/shelly-pool-control)
 
@@ -87,7 +88,7 @@ dry-run protection and fully policy-driven fault handling.
   authoritative — perfect for existing Grafana setups)
 - 🧰 **Simulator included**: `POOL_SIMULATE=1` runs the whole panel against a
   simulated pool with fault injection — try everything without hardware
-- 📦 CalVer releases (`YYYY.MM.DD.N`), multi-arch images on GHCR, automatic
+- 📦 CalVer releases (`YYYY.M.N`), multi-arch images on GHCR, automatic
   cache invalidation so the PWA reloads itself after every release
 
 ## 🔍 How it works
@@ -115,7 +116,7 @@ on-device script validates against its own interlocks. The one exception is
 the emergency stop, which **additionally** forces the relay off directly
 (belt and braces, and it can only ever turn the pump *off*).
 
-## 🚀 Quick start (no hardware needed)
+## 🚀 Quick start (Docker, no hardware needed)
 
 ```bash
 mkdir pool-control && cd pool-control
@@ -129,23 +130,18 @@ Open `http://localhost:8080`, create the admin account, done. Flip
 `POOL_SIMULATE` back to `0` and set `POOL_SHELLY_HOST` once your device is
 ready.
 
-## 📲 Installing the Shelly scripts
+## 🏠 Home Assistant app
 
-Requirements: Shelly 2PM or 1PM (Gen2 or newer), Shelly Sensor Add-On, up to
-5 DS18B20 probes (2× water, 2× mat, 1× air recommended — fewer works too).
+- **Panel as HA app:** add
+  [`steiner-dominik/home-assistant-apps`](https://github.com/steiner-dominik/home-assistant-apps)
+  as an app repository and install *Shelly Pool Control*. Ingress handles
+  login (role configurable), the same container image is used.
+- **Native entities:** configure `POOL_MQTT_*` (any mode, standalone too) and
+  a *Pool Heating* device appears via MQTT Discovery — temperatures, ΔT,
+  pump state & power, runtime, mode `select`, manual-run button. Commands go
+  through the same validated path as the panel.
 
-```bash
-node shelly/build.mjs                       # bundles + size-checks the scripts
-node shelly/deploy.mjs --host 192.168.1.50 --password '…'
-```
-
-or copy `pool-control.js` and `pool-watchdog.js` from the release asset
-`dist-shelly-scripts.zip` into the Shelly web UI (Scripts → Add script),
-enable **run on boot** for both. Then follow
-[docs/INSTALL.md](docs/INSTALL.md) for sensor mapping, pump calibration and
-the German [rollout checklist](docs/ROLLOUT.md).
-
-## ⚙️ Server configuration
+## ⚙️ Configuration
 
 Configuration is environment-only (see
 [`deploy/env.example`](deploy/env.example) for the full commented list):
@@ -164,7 +160,36 @@ Configuration is environment-only (see
 Everything else — control parameters, fault policies, sensor mapping,
 notification channels, backup schedule — lives in the panel.
 
-## 🔐 Security notes
+## 📲 Installing the Shelly scripts
+
+Requirements: Shelly 2PM or 1PM (Gen2 or newer), Shelly Sensor Add-On, up to
+5 DS18B20 probes (2× water, 2× mat, 1× air recommended — fewer works too).
+
+```bash
+node shelly/build.mjs                       # bundles + size-checks the scripts
+node shelly/deploy.mjs --host 192.168.1.50 --password '…'
+```
+
+or copy `pool-control.js` and `pool-watchdog.js` from the release asset
+`dist-shelly-scripts.zip` into the Shelly web UI (Scripts → Add script),
+enable **run on boot** for both. Then follow
+[docs/INSTALL.md](docs/INSTALL.md) for sensor mapping, pump calibration and
+the German [rollout checklist](docs/ROLLOUT.md).
+
+## 🏷️ Versioning & releases
+
+Releases use **calendar versioning** `YYYY.M.N`, e.g. `2026.12.0`: year, month and a
+counter within the month. **Actions → Release → Run workflow** cuts the next version
+from `main` (publishing a release in the GitHub UI works too); the tests run against the
+tag, then the multi-arch image is pushed to GHCR as `<version>`, `<year>.<month>` and
+`latest`, with SBOM and build provenance (see [release.yml](.github/workflows/release.yml)).
+The release also carries `docker-compose.example.yml`, `env.example` and
+`dist-shelly-scripts.zip` (the Shelly scripts for exactly this version). Releases
+before December 2026 used `YYYY.MM.DD.N` and were cut on every push to `main`.
+The PWA checks `/api/version` and reloads itself (purging all caches) when the server
+was updated. Changes are listed in the [changelog](CHANGELOG.md) and the GitHub release notes.
+
+## 🔒 Security
 
 - Designed to sit behind a **TLS-terminating reverse proxy**; the app itself
   speaks plain HTTP and sets `Secure` cookies automatically when the request
@@ -177,33 +202,13 @@ notification channels, backup schedule — lives in the panel.
   panel — defense in depth.
 - Found something? See [SECURITY.md](SECURITY.md).
 
-## 🏠 Home Assistant
+## 🛠️ Development
 
-- **Panel as HA app:** add
-  [`steiner-dominik/home-assistant-apps`](https://github.com/steiner-dominik/home-assistant-apps)
-  as an app repository and install *Shelly Pool Control*. Ingress handles
-  login (role configurable), the same container image is used.
-- **Native entities:** configure `POOL_MQTT_*` (any mode, standalone too) and
-  a *Pool Heating* device appears via MQTT Discovery — temperatures, ΔT,
-  pump state & power, runtime, mode `select`, manual-run button. Commands go
-  through the same validated path as the panel.
-
-## 🗓 Releases & versioning
-
-CalVer `YYYY.MM.DD.N` (UTC date + counter for same-day releases). Every push
-to `main` runs the full test suite (shared vectors against **both** decision
-cores, backend tests, script size check), builds the multi-arch image,
-creates the GitHub release with `docker-compose.example.yml`, `env.example`
-and `dist-shelly-scripts.zip` attached, and publishes
-`ghcr.io/steiner-dominik/shelly-pool-control:<version>`. The PWA checks
-`/api/version` and reloads itself (purging all caches) when the server was
-updated.
-
-## 🛠 Development
+Requires [uv](https://docs.astral.sh/uv/) and Node.js 26.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r server/requirements.txt -r server/requirements-dev.txt
-.venv/bin/python -m pytest server/tests        # backend + shared vectors (Python core)
+uv sync --project server                       # Python 3.15 + dependencies from server/uv.lock
+uv run --project server python -m pytest server/tests   # backend + shared vectors (Python core)
 node shelly/test/run-vectors.mjs               # shared vectors (mJS core)
 node shelly/build.mjs                          # bundle + size check
 cd frontend && npm install && npm run dev      # panel dev server (proxies to :8080)
@@ -214,6 +219,23 @@ Repository layout: `shared/` (normative logic spec + test vectors),
 `frontend/` (Svelte PWA), `deploy/` (compose + env), `ha-app/` (Home
 Assistant packaging), `docs/` (install, rollout, fault reference).
 
+## ❤️ Support the project
+
+If Shelly Pool Control is useful to you, you can support its development:
+
+- [GitHub Sponsors](https://github.com/sponsors/steiner-dominik)
+- [Ko-fi](https://ko-fi.com/dominik_steiner)
+- [Buy Me a Coffee](https://buymeacoffee.com/dominik.st)
+
 ## 📄 License
 
 [MIT](LICENSE) — © Dominik Steiner
+
+## ⚖️ Disclaimer
+
+**This project is not affiliated with, endorsed by, or sponsored by Shelly Group /
+Allterco Robotics.** All product names, trademarks and registered trademarks are property
+of their respective owners.
+
+This software switches a real pump and is provided "as is", without any warranty. Use at
+your own risk and follow the [rollout checklist](docs/ROLLOUT.md).
