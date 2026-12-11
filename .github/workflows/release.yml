@@ -59,7 +59,7 @@ jobs:
       id-token: write
       attestations: write
     with:
-      version: ${ needs.version.outputs.version }
+      version: ${{ needs.version.outputs.version }}
 
   # Release assets: the ready-to-upload Shelly scripts for this version plus the
   # compose file and env example for the quick start.
